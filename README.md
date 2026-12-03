@@ -35,7 +35,7 @@ npm install
 copy .env.example .env.local    # PowerShell: Copy-Item .env.example .env.local
 ```
 
-Edita `.env.local` con `DATABASE_URL` y `OLLAMA_BASE_URL`. Para proteger los botones de administración en un despliegue público, añade también una `APP_ADMIN_KEY` larga y privada. Si la dejas vacía en local, la interfaz seguirá funcionando sin pedir clave. Inicia la aplicación:
+Edita `.env.local` con `DATABASE_URL` y `OLLAMA_BASE_URL`. En producción, `APP_ADMIN_KEY` es obligatoria: usa una clave larga y privada para proteger la inicialización e ingesta. En local puede quedar vacía para facilitar las pruebas. Inicia la aplicación:
 
 ```bash
 npm run dev
@@ -66,7 +66,7 @@ curl -X POST http://localhost:3001/api/ingest \
 
 1. Sube este repositorio a GitHub o impórtalo directamente en Vercel.
 2. Crea un proyecto nuevo e importa el repositorio. Se detectará Next.js; conserva el comando de build `npm run build`.
-3. En **Settings → Environment Variables**, añade `DATABASE_URL`, `OLLAMA_BASE_URL` y una `APP_ADMIN_KEY` privada. Si configuras la clave, introdúcela en el panel cuando la interfaz la solicite para inicializar o ingerir.
+3. En **Settings → Environment Variables**, añade `DATABASE_URL`, `OLLAMA_BASE_URL` y una `APP_ADMIN_KEY` privada. La aplicación rechaza `/api/setup` y `/api/ingest` en producción si falta esa clave. Introdúcela en el panel cuando la interfaz la solicite para inicializar o ingerir.
 4. Despliega. Cuando termine, abre la URL pública y pulsa los dos botones de configuración en orden.
 5. Para una nueva sesión de Colab, reemplaza `OLLAMA_BASE_URL` en Vercel y haz un redeploy para usar el túnel nuevo.
 
@@ -77,12 +77,14 @@ curl -X POST http://localhost:3001/api/ingest \
 | `POST` | `/api/setup` | Crea extensión, tabla e índice vectorial en Neon. |
 | `POST` | `/api/ingest` | Ingiere texto propio o `{ "seed": true }`. |
 | `POST` | `/api/chat` | Embedding de pregunta, búsqueda coseno top-3 y generación en streaming SSE. |
-| `GET` | `/api/health` | Comprueba que Ollama responde en la URL configurada. |
+| `GET` | `/api/health` | Comprueba por separado Ollama y Neon, y devuelve el estado combinado. |
 
 ## Consideraciones de producción
 
 - Cloudflared Quick Tunnel es temporal y está pensado para demo/portafolio. Para operación permanente usa un endpoint Ollama administrado o un túnel autenticado.
-- `/api/setup` y `/api/ingest` aceptan `x-telecomrag-admin-key` cuando existe `APP_ADMIN_KEY`; además, la ingesta usa hashes para no duplicar fragmentos.
+- `/api/setup` y `/api/ingest` requieren `x-telecomrag-admin-key` en producción y tienen un límite básico de solicitudes. La ingesta usa hashes para no duplicar fragmentos.
+- `/api/chat` aplica un límite básico por IP para evitar abuso accidental del túnel de Ollama. Para una operación multi-instancia, reemplázalo por un rate limiter distribuido.
+- Las respuestas del asistente se muestran con Markdown/GFM para conservar comandos, listas y pasos técnicos.
 - Los umbrales de potencia GPON dependen de la clase óptica y del fabricante; TelecomRAG evita inventar un valor universal.
 - Nunca observes directamente un conector de fibra y respeta los procedimientos de seguridad del laboratorio.
 

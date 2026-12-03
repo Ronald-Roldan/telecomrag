@@ -1,12 +1,21 @@
 import { NextResponse } from "next/server";
-import { getOllamaBaseUrl } from "@/lib/rag";
+import { getDatabase, getOllamaBaseUrl } from "@/lib/rag";
 
 export async function GET() {
-  try {
-    const response = await fetch(`${getOllamaBaseUrl()}/api/tags`, { cache: "no-store" });
-    return NextResponse.json({ ok: response.ok, status: response.status }, { status: response.ok ? 200 : 503 });
-  } catch (error) {
-    return NextResponse.json({ ok: false, error: error instanceof Error ? error.message : "Ollama no está disponible." }, { status: 503 });
-  }
+  const [ollamaResult, neonResult] = await Promise.allSettled([
+    fetch(`${getOllamaBaseUrl()}/api/tags`, { cache: "no-store", signal: AbortSignal.timeout(10_000) }),
+    (async () => {
+      const sql = getDatabase();
+      await sql`SELECT 1`;
+    })(),
+  ]);
+
+  const ollama = ollamaResult.status === "fulfilled"
+    ? { ok: ollamaResult.value.ok, status: ollamaResult.value.status }
+    : { ok: false, status: 0 };
+  const neon = { ok: neonResult.status === "fulfilled" };
+  const ok = ollama.ok && neon.ok;
+
+  return NextResponse.json({ ok, ollama, neon }, { status: ok ? 200 : 503 });
 }
 

@@ -22,7 +22,11 @@ export function getOllamaBaseUrl() {
 
 export function getAdminKeyError(request: Request) {
   const expectedKey = process.env.APP_ADMIN_KEY?.trim();
-  if (!expectedKey) return null;
+  if (!expectedKey) {
+    return process.env.NODE_ENV === "production"
+      ? "APP_ADMIN_KEY no está configurada en producción. Añádela en Vercel antes de usar este endpoint."
+      : null;
+  }
   const providedKey = request.headers.get("x-telecomrag-admin-key")?.trim();
   return providedKey === expectedKey ? null : "Este endpoint requiere una APP_ADMIN_KEY válida.";
 }
@@ -46,7 +50,7 @@ export async function ollamaGenerate(prompt: string) {
   const response = await fetch(`${getOllamaBaseUrl()}/api/generate`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ model: "llama3.2", prompt, stream: false, options: { temperature: 0.2, num_ctx: 1024, num_predict: 32 } }),
+    body: JSON.stringify({ model: "llama3.2", prompt, stream: false, options: { temperature: 0.2, num_ctx: 2048, num_predict: 256 } }),
     signal: AbortSignal.timeout(120_000),
     cache: "no-store",
   });
@@ -59,7 +63,7 @@ export async function ollamaGenerateStream(prompt: string) {
   const response = await fetch(`${getOllamaBaseUrl()}/api/generate`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ model: "llama3.2", prompt, stream: true, options: { temperature: 0.2, num_ctx: 1024, num_predict: 64 } }),
+    body: JSON.stringify({ model: "llama3.2", prompt, stream: true, options: { temperature: 0.2, num_ctx: 2048, num_predict: 256 } }),
     signal: AbortSignal.timeout(120_000),
     cache: "no-store",
   });

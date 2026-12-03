@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getDatabase, ollamaEmbedding, ollamaGenerateStream, vectorLiteral, type DocumentRow } from "@/lib/rag";
+import { checkRateLimit, rateLimitResponse } from "@/lib/rate-limit";
 
 export async function POST(request: Request) {
   try {
@@ -7,6 +8,8 @@ export async function POST(request: Request) {
     const question = body.question?.trim();
     if (!question) return NextResponse.json({ ok: false, error: "Escribe una pregunta técnica." }, { status: 400 });
     if (question.length > 1_000) return NextResponse.json({ ok: false, error: "La pregunta no puede superar 1.000 caracteres." }, { status: 400 });
+    const rate = checkRateLimit(request, "chat", 12);
+    if (!rate.allowed) return rateLimitResponse(rate.retryAfter);
     const embedding = await ollamaEmbedding(question);
     const sql = getDatabase();
     const rows = (await sql`SELECT id, title, content, metadata, 1 - (embedding <=> ${vectorLiteral(embedding)}::vector) AS similarity FROM documents ORDER BY embedding <=> ${vectorLiteral(embedding)}::vector LIMIT 3`) as DocumentRow[];

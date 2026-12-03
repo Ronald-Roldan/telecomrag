@@ -1,8 +1,11 @@
 import { NextResponse } from "next/server";
 import { contentHash, getAdminKeyError, getDatabase } from "@/lib/rag";
+import { checkRateLimit, rateLimitResponse } from "@/lib/rate-limit";
 
 export async function POST(request: Request) {
   try {
+    const rate = checkRateLimit(request, "setup", 4);
+    if (!rate.allowed) return rateLimitResponse(rate.retryAfter);
     const authError = getAdminKeyError(request);
     if (authError) return NextResponse.json({ ok: false, error: authError }, { status: 401 });
     const sql = getDatabase();
